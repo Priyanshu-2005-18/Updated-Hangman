@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Hangman – {{ level|capitalize }}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --teal:   #0bd4c0;
+      --teal2:  #07b5a3;
+      --mint:   #a8ffef;
+      --bg:     #0e1a2b;
+      --bg2:    #0a2233;
+      --card:   rgba(255,255,255,0.05);
+      --border: rgba(11,212,192,0.18);
+      --text:   #e8f8f5;
+      --muted:  #6ab8b0;
+      --blue:   #4da6ff;
+      --cyan:   #0bd4c0;
+      --green:  #22d97b;
+      --amber:  #ffb830;
+      --red:    #ff4d6d;
+      {% if level == 'easy' %}
+      --accent: #22d97b;
+      --accent2:#16b85f;
+      --glow-a: 0 0 28px rgba(34,217,123,0.4);
+      --glow-subtle: rgba(34,217,123,0.12);
+      {% elif level == 'medium' %}
+      --accent: #ffb830;
+      --accent2:#e09a1a;
+      --glow-a: 0 0 28px rgba(255,184,48,0.4);
+      --glow-subtle: rgba(255,184,48,0.12);
+      {% else %}
+      --accent: #ff4d6d;
+      --accent2:#d93050;
+      --glow-a: 0 0 28px rgba(255,77,109,0.4);
+      --glow-subtle: rgba(255,77,109,0.12);
+      {% endif %}
+    }
+
+    html, body { height: 100%; width: 100%; }
+
+    body {
+      background: linear-gradient(135deg, #0e1a2b 0%, #0a2233 50%, #081c2e 100%);
+      background-attachment: fixed;
+      color: var(--text);
+      font-family: 'Outfit', sans-serif;
+      min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Ambient orbs */
+    body::before, body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(100px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::before {
+      width: 600px; height: 600px;
+      background: radial-gradient(circle, rgba(11,212,192,0.1) 0%, transparent 70%);
+      top: -150px; left: -150px;
+    }
+    body::after {
+      width: 400px; height: 400px;
+      background: radial-gradient(circle, var(--glow-subtle) 0%, transparent 70%);
+      bottom: -80px; right: -80px;
+    }
+
+    /* Dot grid */
+    .dot-grid {
+      position: fixed; inset: 0;
+      background-image: radial-gradient(rgba(11,212,192,0.08) 1px, transparent 1px);
+      background-size: 32px 32px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .page-wrap {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    /* ── HEADER ─────────────────── */
+    header {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 48px;
+      background: rgba(10,22,40,0.85);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.7rem;
+      font-weight: 800;
+      letter-spacing: .04em;
+      color: #fff;
+    }
+    .logo .accent {
+      color: var(--teal);
+      text-shadow: 0 0 20px rgba(11,212,192,0.5);
+    }
+
+    .level-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 20px;
+      border-radius: 99px;
+      background: var(--glow-subtle);
+      border: 1.5px solid var(--accent);
+      box-shadow: var(--glow-a);
+    }
+    .level-badge .dot {
+      width: 9px; height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse-dot 1.5s ease-in-out infinite;
+    }
+    .level-badge span {
+      font-size: .78rem;
+      font-weight: 700;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    /* ── TIMER ──────────────────── */
+    .timer-strip {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 12px 48px;
+      background: rgba(8,18,32,0.6);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .timer-label {
+      font-size: .72rem;
+      font-weight: 700;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .timer-num {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.6rem;
+      font-weight: 800;
+      min-width: 68px;
+      color: var(--accent);
+      text-shadow: var(--glow-a);
+    }
+    .timer-num.urgent { color: var(--red); animation: blink .5s infinite alternate; }
+    .timer-track {
+      flex: 1;
+      height: 7px;
+      background: rgba(255,255,255,0.07);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .timer-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--accent2), var(--accent));
+      box-shadow: 0 0 10px var(--accent);
+      transition: width 1s linear, background .3s;
+    }
+
+    /* ── LEFT PANEL ─────────────── */
+    .left {
+      padding: 36px 32px 36px 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 26px;
+      border-right: 1px solid var(--border);
+    }
+
+    /* Gallows */
+    .gallows-box {
+      width: 100%;
+      max-width: 300px;
+    }
+    .gallows-box pre {
+      background: rgba(0,0,0,0.45);
+      color: var(--teal);
+      font-size: 1.15rem;
+      padding: 24px 32px;
+      border-radius: 16px;
+      border: 1.5px solid rgba(11,212,192,0.2);
+      line-height: 1.5;
+      font-family: 'Courier New', monospace;
+      display: block;
+      text-align: center;
+      text-shadow: 0 0 8px rgba(11,212,192,0.4);
+      box-shadow: 0 0 40px rgba(11,212,192,0.06), inset 0 0 40px rgba(0,0,0,0.3);
+      {% if turns <= 2 and turns > 0 %}
+      color: var(--red);
+      border-color: rgba(255,77,109,0.3);
+      text-shadow: 0 0 8px rgba(255,77,109,0.5);
+      {% endif %}
+    }
+
+    /* Word */
+    .word-display {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(2rem, 4.5vw, 3.2rem);
+      font-weight: 800;
+      letter-spacing: .35em;
+      color: #fff;
+      text-shadow: 0 0 30px rgba(255,255,255,0.15);
+    }
+
+    /* Lives */
+    .lives-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .heart { font-size: 1.5rem; transition: all .3s; }
+    .heart.lost { opacity: .15; filter: grayscale(1) blur(.5px); transform: scale(.85); }
+
+    /* Guessed letters */
+    .guessed-section { width: 100%; max-width: 300px; }
+    .section-label {
+      font-size: .68rem;
+      font-weight: 700;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .letter-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chip {
+      width: 40px; height: 40px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800;
+      font-size: .95rem;
+      text-transform: uppercase;
+      font-family: 'Syne', sans-serif;
+      transition: transform .15s;
+    }
+    .chip:hover { transform: scale(1.08); }
+    .chip.hit  { background: rgba(34,217,123,0.12);  color: var(--green); border: 1.5px solid rgba(34,217,123,0.45); box-shadow: 0 0 10px rgba(34,217,123,0.2); }
+    .chip.miss { background: rgba(255,77,109,0.1);   color: var(--red);   border: 1.5px solid rgba(255,77,109,0.4); }
+
+    /* ── RIGHT PANEL ────────────── */
+    .right {
+      padding: 36px 48px 36px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 26px;
+    }
+
+    /* ── HINTS ──────────────────── */
+    .hints-block { display: flex; flex-direction: column; gap: 0; }
+
+    .hints-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .hints-icon {
+      width: 36px; height: 36px;
+      background: rgba(11,212,192,0.12);
+      border: 1.5px solid rgba(11,212,192,0.3);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem;
+    }
+    .hints-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--teal);
+    }
+    .hints-sub {
+      font-size: .72rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .hint-cards { display: flex; flex-direction: column; gap: 12px; }
+
+    .hint-card {
+      background: rgba(11,212,192,0.06);
+      border: 1.5px solid rgba(11,212,192,0.2);
+      border-radius: 14px;
+      padding: 18px 20px;
+      animation: slideIn .35s ease both;
+      position: relative;
+      overflow: hidden;
+    }
+    .hint-card::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 4px;
+      background: linear-gradient(180deg, var(--teal), var(--teal2));
+      border-radius: 4px 0 0 4px;
+    }
+    .hint-tag {
+      font-size: .7rem;
+      font-weight: 700;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      color: var(--teal);
+      margin-bottom: 7px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .hint-tag::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: rgba(11,212,192,0.2);
+    }
+    .hint-text {
+      font-size: 1.05rem;
+      font-weight: 500;
+      line-height: 1.6;
+      color: var(--text);
+    }
+
+    .no-hints {
+      text-align: center;
+      padding: 24px;
+      background: rgba(255,255,255,0.03);
+      border: 1.5px dashed rgba(255,255,255,0.1);
+      border-radius: 14px;
+      color: var(--muted);
+      font-size: 1rem;
+      font-style: italic;
+    }
+
+    /* ── INPUT FORM ─────────────── */
+    .guess-row {
+      display: flex;
+      gap: 12px;
+    }
+    .guess-input {
+      width: 72px;
+      height: 60px;
+      background: rgba(255,255,255,0.06);
+      border: 2px solid rgba(11,212,192,0.25);
+      border-radius: 12px;
+      color: #fff;
+      font-family: 'Syne', sans-serif;
+      font-size: 2rem;
+      font-weight: 800;
+      text-align: center;
+      text-transform: uppercase;
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .guess-input:focus {
+      border-color: var(--teal);
+      box-shadow: 0 0 0 3px rgba(11,212,192,0.15);
+    }
+    .guess-btn {
+      flex: 1;
+      height: 60px;
+      background: linear-gradient(135deg, var(--teal2), var(--teal));
+      color: #081c2e;
+      border: none;
+      border-radius: 12px;
+      font-family: 'Syne', sans-serif;
+      font-size: 1.1rem;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: filter .2s, transform .1s, box-shadow .2s;
+      box-shadow: 0 4px 20px rgba(11,212,192,0.3);
+    }
+    .guess-btn:hover  { filter: brightness(1.1); box-shadow: 0 6px 28px rgba(11,212,192,0.5); }
+    .guess-btn:active { transform: scale(.97); }
+
+    /* ── MESSAGE ────────────────── */
+    .message {
+      padding: 16px 20px;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      line-height: 1.5;
+      border: 1.5px solid transparent;
+    }
+    .message.info    { background: rgba(77,166,255,0.1); border-color: rgba(77,166,255,0.25); color: #6ab8ff; }
+    .message.success { background: rgba(34,217,123,0.1); border-color: rgba(34,217,123,0.3);  color: var(--green); }
+    .message.danger  { background: rgba(255,77,109,0.1); border-color: rgba(255,77,109,0.3);  color: var(--red); }
+    .message.warn    { background: rgba(255,184,48,0.1); border-color: rgba(255,184,48,0.3);  color: var(--amber); }
+
+    /* ── FOOTER ─────────────────── */
+    footer {
+      grid-column: 1 / -1;
+      padding: 16px 48px;
+      background: rgba(8,18,32,0.85);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+    .action-btn {
+      padding: 11px 32px;
+      border: 2px solid var(--accent);
+      border-radius: 10px;
+      background: transparent;
+      color: var(--accent);
+      font-family: 'Syne', sans-serif;
+      font-size: .95rem;
+      font-weight: 800;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background .2s, color .2s, box-shadow .2s;
+      box-shadow: var(--glow-a);
+    }
+    .action-btn:hover { background: var(--accent); color: #081c2e; }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-16px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: .5; transform: scale(.8); }
+    }
+    @keyframes blink {
+      from { opacity: 1; } to { opacity: .35; }
+    }
+
+    @media (max-width: 720px) {
+      .page-wrap { grid-template-columns: 1fr; }
+      .left { border-right: none; border-bottom: 1px solid var(--border); padding: 28px 24px; }
+      .right { padding: 28px 24px; }
+      header, .timer-strip, footer { padding-left: 24px; padding-right: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="dot-grid"></div>
+
+  <div class="page-wrap">
+
+    <!-- HEADER -->
+    <header>
+      <div class="logo">🪓 Hang<span class="accent">man</span></div>
+      <div class="level-badge">
+        <div class="dot"></div>
+        <span>{{ level }} mode</span>
+      </div>
+    </header>
+
+    <!-- TIMER -->
+    <div class="timer-strip">
+      <span class="timer-label">⏱ Time Remaining</span>
+      <span class="timer-num" id="timerNum">{{ time_left }}s</span>
+      <div class="timer-track">
+        <div class="timer-fill" id="timerFill"
+             style="width: {{ (time_left / time_limit * 100)|round(1) }}%"></div>
+      </div>
+    </div>
+
+    <!-- LEFT -->
+    <div class="left">
+      <div class="gallows-box">
+        <pre>{{ stage }}</pre>
+      </div>
+
+      <div class="word-display">{{ display_word }}</div>
+
+      <div class="lives-row">
+        {% for i in range(max_turns) %}
+          <span class="heart {% if i >= turns %}lost{% endif %}">❤️</span>
+        {% endfor %}
+      </div>
+
+      {% if guesses %}
+      <div class="guessed-section">
+        <div class="section-label">Letters Guessed</div>
+        <div class="letter-grid">
+          {% for g in guesses %}
+            {% if g in display_word|replace(' ','') %}
+              <span class="chip hit">{{ g }}</span>
+            {% else %}
+              <span class="chip miss">{{ g }}</span>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- RIGHT -->
+    <div class="right">
+
+      <!-- HINTS -->
+      <div class="hints-block">
+        <div class="hints-header">
+          <div class="hints-icon">💡</div>
+          <div>
+            <div class="hints-title">Hints</div>
+            <div class="hints-sub">Unlocks every 2 wrong guesses</div>
+          </div>
+        </div>
+        <div class="hint-cards">
+          {% if visible_hints %}
+            {% for h in visible_hints %}
+            <div class="hint-card">
+              <div class="hint-tag">Hint {{ loop.index }}</div>
+              <div class="hint-text">{{ h }}</div>
+            </div>
+            {% endfor %}
+          {% else %}
+            <div class="no-hints">No hints yet — keep guessing!</div>
+          {% endif %}
+        </div>
+      </div>
+
+      {% if message %}
+      {% set mc = 'success' if 'Win' in message else 'danger' if ('Lose' in message or 'up' in message) else 'warn' if 'hint' in message|lower else 'info' %}
+      <div class="message {{ mc }}">{{ message }}</div>
+      {% endif %}
+
+      {% if not game_over %}
+      <form class="guess-row" method="POST">
+        <input class="guess-input" type="text" name="guess"
+               maxlength="1" autofocus autocomplete="off" required>
+        <button class="guess-btn" type="submit">Guess →</button>
+      </form>
+      {% endif %}
+
+    </div>
+
+    <!-- FOOTER -->
+    <footer>
+      {% if game_over %}
+        <a class="action-btn" href="{{ url_for('reset') }}">↩ Play Again</a>
+      {% else %}
+        <a class="action-btn" href="{{ url_for('reset') }}">⚑ Quit Game</a>
+      {% endif %}
+    </footer>
+
+  </div><!-- .page-wrap -->
+
+  <script>
+    (function () {
+      const gameOver = {{ 'true' if game_over else 'false' }};
+      if (gameOver) return;
+      let remaining = {{ time_left }};
+      const limit   = {{ time_limit }};
+      const numEl   = document.getElementById('timerNum');
+      const fillEl  = document.getElementById('timerFill');
+      function tick() {
+        if (remaining <= 0) { window.location.reload(); return; }
+        remaining--;
+        numEl.textContent = remaining + 's';
+        fillEl.style.width = Math.round(remaining / limit * 100) + '%';
+        if (remaining <= 10) {
+          numEl.classList.add('urgent');
+          fillEl.style.background = '#ff4d6d';
+          fillEl.style.boxShadow  = '0 0 10px #ff4d6d';
+        }
+      }
+      setInterval(tick, 1000);
+    })();
+  </script>
+</body>
+</html>

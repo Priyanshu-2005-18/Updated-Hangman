@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Hangman – Choose Difficulty</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Cabinet+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --teal:   #0bd4c0;
+      --teal2:  #07b5a3;
+      --mint:   #a8ffef;
+      --bg:     #0e1a2b;
+      --bg2:    #0a2233;
+      --card:   rgba(255,255,255,0.05);
+      --border: rgba(11,212,192,0.2);
+      --text:   #e8f8f5;
+      --muted:  #6ab8b0;
+      --easy:   #22d97b;
+      --medium: #ffb830;
+      --hard:   #ff4d6d;
+    }
+
+    html, body { height: 100%; }
+
+    body {
+      background: linear-gradient(135deg, #0e1a2b 0%, #0a2233 40%, #081c2e 100%);
+      color: var(--text);
+      font-family: 'Outfit', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 24px;
+      overflow-x: hidden;
+    }
+
+    /* Animated background orbs */
+    body::before, body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::before {
+      width: 500px; height: 500px;
+      background: radial-gradient(circle, rgba(11,212,192,0.12) 0%, transparent 70%);
+      top: -100px; left: -100px;
+      animation: drift1 12s ease-in-out infinite alternate;
+    }
+    body::after {
+      width: 400px; height: 400px;
+      background: radial-gradient(circle, rgba(255,77,109,0.08) 0%, transparent 70%);
+      bottom: -50px; right: -50px;
+      animation: drift2 15s ease-in-out infinite alternate;
+    }
+
+    body > * { position: relative; z-index: 1; }
+
+    .hero {
+      text-align: center;
+      margin-bottom: 8px;
+      animation: fadeDown .6s ease both;
+    }
+
+    .logo-icon {
+      font-size: 4rem;
+      display: block;
+      margin-bottom: 12px;
+      filter: drop-shadow(0 0 24px rgba(11,212,192,0.5));
+      animation: float 3s ease-in-out infinite;
+    }
+
+    .title {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(3rem, 9vw, 5.5rem);
+      font-weight: 800;
+      letter-spacing: .03em;
+      line-height: 1;
+      color: #fff;
+    }
+    .title .accent {
+      color: var(--teal);
+      text-shadow: 0 0 40px rgba(11,212,192,0.6);
+    }
+
+    .subtitle {
+      margin-top: 14px;
+      font-size: 1rem;
+      font-weight: 500;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: var(--muted);
+      animation: fadeDown .6s .1s ease both;
+    }
+
+    /* Gallows */
+    .gallows-wrap {
+      margin: 30px 0 36px;
+      animation: fadeDown .6s .15s ease both;
+    }
+    .gallows-wrap pre {
+      background: rgba(0,0,0,0.4);
+      color: var(--teal);
+      font-size: 1.15rem;
+      padding: 20px 48px;
+      border-radius: 16px;
+      border: 1.5px solid var(--border);
+      line-height: 1.5;
+      font-family: 'Courier New', monospace;
+      text-shadow: 0 0 10px rgba(11,212,192,0.5);
+      box-shadow: 0 0 40px rgba(11,212,192,0.08), inset 0 0 40px rgba(0,0,0,0.4);
+    }
+
+    /* Difficulty cards */
+    .cards-heading {
+      font-size: .75rem;
+      font-weight: 700;
+      letter-spacing: .22em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 22px;
+      text-align: center;
+      animation: fadeUp .5s .2s ease both;
+    }
+
+    .cards {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .card {
+      position: relative;
+      background: rgba(255,255,255,0.04);
+      border: 1.5px solid rgba(255,255,255,0.1);
+      border-radius: 20px;
+      padding: 36px 32px 30px;
+      width: 210px;
+      cursor: pointer;
+      text-align: center;
+      transition: transform .25s cubic-bezier(.34,1.56,.64,1), border-color .25s, box-shadow .25s;
+      animation: fadeUp .5s ease both;
+      overflow: hidden;
+      backdrop-filter: blur(8px);
+    }
+    .card:nth-child(1) { animation-delay: .2s; }
+    .card:nth-child(2) { animation-delay: .3s; }
+    .card:nth-child(3) { animation-delay: .4s; }
+
+    .card-glow {
+      position: absolute;
+      inset: 0;
+      border-radius: 20px;
+      opacity: 0;
+      transition: opacity .25s;
+      pointer-events: none;
+    }
+    .card.easy   .card-glow { background: radial-gradient(circle at 50% 0%, rgba(34,217,123,0.18) 0%, transparent 60%); }
+    .card.medium .card-glow { background: radial-gradient(circle at 50% 0%, rgba(255,184,48,0.18) 0%, transparent 60%); }
+    .card.hard   .card-glow { background: radial-gradient(circle at 50% 0%, rgba(255,77,109,0.18) 0%, transparent 60%); }
+
+    .card:hover { transform: translateY(-10px) scale(1.02); }
+    .card:hover .card-glow { opacity: 1; }
+    .card.easy:hover   { border-color: var(--easy);   box-shadow: 0 16px 40px rgba(34,217,123,0.25),  0 0 0 1px rgba(34,217,123,0.2); }
+    .card.medium:hover { border-color: var(--medium); box-shadow: 0 16px 40px rgba(255,184,48,0.25),  0 0 0 1px rgba(255,184,48,0.2); }
+    .card.hard:hover   { border-color: var(--hard);   box-shadow: 0 16px 40px rgba(255,77,109,0.25),  0 0 0 1px rgba(255,77,109,0.2); }
+
+    .card-top-bar {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      border-radius: 20px 20px 0 0;
+      opacity: 0;
+      transition: opacity .25s;
+    }
+    .card:hover .card-top-bar { opacity: 1; }
+    .card.easy   .card-top-bar { background: linear-gradient(90deg, transparent, var(--easy), transparent); }
+    .card.medium .card-top-bar { background: linear-gradient(90deg, transparent, var(--medium), transparent); }
+    .card.hard   .card-top-bar { background: linear-gradient(90deg, transparent, var(--hard), transparent); }
+
+    .card-icon {
+      font-size: 3.2rem;
+      display: block;
+      margin-bottom: 14px;
+      transition: transform .25s;
+    }
+    .card:hover .card-icon { transform: scale(1.15) rotate(-5deg); }
+
+    .card-name {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.7rem;
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+    .card.easy   .card-name { color: var(--easy); }
+    .card.medium .card-name { color: var(--medium); }
+    .card.hard   .card-name { color: var(--hard); }
+
+    .card-time {
+      font-size: .82rem;
+      font-weight: 600;
+      letter-spacing: .06em;
+      color: rgba(255,255,255,0.5);
+      background: rgba(255,255,255,0.06);
+      border-radius: 99px;
+      padding: 5px 14px;
+      display: inline-block;
+      margin-bottom: 8px;
+    }
+
+    .card-detail {
+      font-size: .82rem;
+      color: rgba(255,255,255,0.35);
+      margin-top: 4px;
+    }
+
+    .card-form { display: none; }
+
+    @keyframes fadeDown {
+      from { opacity: 0; transform: translateY(-24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(28px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50%       { transform: translateY(-8px); }
+    }
+    @keyframes drift1 {
+      from { transform: translate(0,0) scale(1); }
+      to   { transform: translate(60px,40px) scale(1.15); }
+    }
+    @keyframes drift2 {
+      from { transform: translate(0,0) scale(1); }
+      to   { transform: translate(-40px,-30px) scale(1.1); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="hero">
+    <span class="logo-icon">🪓</span>
+    <div class="title">Hang<span class="accent">man</span></div>
+  </div>
+  <p class="subtitle">Choose your difficulty</p>
+
+  <div class="gallows-wrap">
+    <pre>
+       -----
+       |   |
+       O   |
+      /|\  |
+      / \  |
+           |
+    =========</pre>
+  </div>
+
+  <p class="cards-heading">Select a level to begin</p>
+
+  <form id="levelForm" action="/set_level" method="POST" class="card-form">
+    <input type="hidden" name="level" id="levelInput">
+  </form>
+
+  <div class="cards">
+    <div class="card easy" onclick="pick('easy')">
+      <div class="card-top-bar"></div>
+      <div class="card-glow"></div>
+      <span class="card-icon">🟢</span>
+      <div class="card-name">Easy</div>
+      <div class="card-time">⏱ 80 seconds</div>
+      <div class="card-detail">4–6 letter words</div>
+    </div>
+    <div class="card medium" onclick="pick('medium')">
+      <div class="card-top-bar"></div>
+      <div class="card-glow"></div>
+      <span class="card-icon">🟡</span>
+      <div class="card-name">Medium</div>
+      <div class="card-time">⏱ 60 seconds</div>
+      <div class="card-detail">7–8 letter words</div>
+    </div>
+    <div class="card hard" onclick="pick('hard')">
+      <div class="card-top-bar"></div>
+      <div class="card-glow"></div>
+      <span class="card-icon">🔴</span>
+      <div class="card-name">Hard</div>
+      <div class="card-time">⏱ 45 seconds</div>
+      <div class="card-detail">9+ letter words</div>
+    </div>
+  </div>
+
+  <script>
+    function pick(level) {
+      document.getElementById('levelInput').value = level;
+      document.getElementById('levelForm').submit();
+    }
+  </script>
+</body>
+</html>
